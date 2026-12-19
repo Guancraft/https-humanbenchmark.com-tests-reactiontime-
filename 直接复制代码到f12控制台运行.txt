@@ -3,18 +3,27 @@
   const MAX_MS = 160;
 
   let enabled = true;
-  const origTitle = document.title;
-  const updateIndicator = () => {
-    // 开启时标签页标题末尾多一个极不显眼的点，关闭时恢复原样
-    document.title = enabled ? origTitle + ' .' : origTitle;
-  };
-  updateIndicator();
+
+  // 在网页最左上角放一个 4px 的极小灰点作为隐蔽指示灯
+  const dot = document.createElement('div');
+  Object.assign(dot.style, {
+    position: 'fixed',
+    top: '4px',
+    left: '4px',
+    width: '4px',
+    height: '4px',
+    borderRadius: '50%',
+    backgroundColor: 'rgba(0, 0, 0, 0.35)',
+    zIndex: '999999',
+    pointerEvents: 'none'
+  });
+  document.body.appendChild(dot);
 
   // 按一次 Shift 键无声切换开关
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Shift' && !e.repeat) {
       enabled = !enabled;
-      updateIndicator();
+      dot.style.display = enabled ? 'block' : 'none';
     }
   });
 
