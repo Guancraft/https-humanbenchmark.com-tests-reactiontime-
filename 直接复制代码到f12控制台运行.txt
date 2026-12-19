@@ -1,0 +1,84 @@
+(() => {
+  const MIN_MS = 145;
+  const MAX_MS = 160;
+
+  let enabled = true;
+  const origTitle = document.title;
+  const updateIndicator = () => {
+    // 开启时标签页标题末尾多一个极不显眼的点，关闭时恢复原样
+    document.title = enabled ? origTitle + ' .' : origTitle;
+  };
+  updateIndicator();
+
+  // 按一次 Shift 键无声切换开关
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Shift' && !e.repeat) {
+      enabled = !enabled;
+      updateIndicator();
+    }
+  });
+
+  const OrigDate = window.Date;
+  const origDateNow = OrigDate.now.bind(OrigDate);
+  const origPerfNow = performance.now.bind(performance);
+
+  let goDateNow = 0;
+  let goPerfNow = 0;
+  let spoofActive = false;
+  let fakeDateNow = 0;
+  let fakePerfNow = 0;
+
+  const FakeDate = new Proxy(OrigDate, {
+    construct(target, args, newTarget) {
+      if (args.length === 0 && spoofActive) {
+        return Reflect.construct(target, [fakeDateNow], newTarget);
+      }
+      return Reflect.construct(target, args, newTarget);
+    },
+    apply(target, thisArg, args) {
+      if (args.length === 0 && spoofActive) {
+        return new OrigDate(fakeDateNow).toString();
+      }
+      return Reflect.apply(target, thisArg, args);
+    }
+  });
+  FakeDate.now = () => (spoofActive ? fakeDateNow : origDateNow());
+  window.Date = FakeDate;
+
+  performance.now = () => (spoofActive ? fakePerfNow : origPerfNow());
+
+  const observer = new MutationObserver(() => {
+    const goScreen = document.querySelector('.view-go');
+    if (goScreen && goDateNow === 0) {
+      goDateNow = origDateNow();
+      goPerfNow = origPerfNow();
+    } else if (!goScreen) {
+      goDateNow = 0;
+      goPerfNow = 0;
+      spoofActive = false;
+    }
+  });
+
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['class']
+  });
+
+  const triggerSpoof = () => {
+    if (enabled && document.querySelector('.view-go') && goDateNow > 0 && !spoofActive) {
+      const targetDelay = Math.floor(Math.random() * (MAX_MS - MIN_MS + 1)) + MIN_MS;
+      fakeDateNow = goDateNow + targetDelay;
+      fakePerfNow = goPerfNow + targetDelay;
+      spoofActive = true;
+
+      setTimeout(() => {
+        spoofActive = false;
+      }, 50);
+    }
+  };
+
+  window.addEventListener('pointerdown', triggerSpoof, true);
+  window.addEventListener('mousedown', triggerSpoof, true);
+})();
